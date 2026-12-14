@@ -143,3 +143,19 @@ end
     @test solve_problem!(p; msg_flag = false)
     @test all(isfinite, abs.(p.η̂))
 end
+
+@testset "Solver regressions" begin
+    # prescribed bed motion reaches the surface at M_b = 0 (uniform rise of 1 mm)
+    t = 0.:0.01:1.
+    pb = Problem(10., 1., 1, t; M_b = 0, static_bottom = false)
+    pb.β̂[2, pb.O:end] .= 0.001 .* t .^ 4
+    pb.β̇[2, pb.O:end] .= 0.004 .* t .^ 3
+    @test solve_problem!(pb; msg_flag = false)
+    @test real(pb.η̂[2, end]) ≈ 0.001 rtol = 1e-6
+    # non-converging corrector is reported as a failure
+    for (d, expected) in ((20., false), (0.5, true))
+        pc = Problem(2π, d, 1, 0.:0.02:0.02; O = 1, M_s = 1)
+        pc.η̂[:, pc.O] .= [0.001, 1., 0.001]
+        @test solve_problem!(pc; msg_flag = false) == expected
+    end
+end

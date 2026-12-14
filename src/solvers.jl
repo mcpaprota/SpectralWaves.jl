@@ -197,6 +197,9 @@ function solve_problem!(p::Problem; msg_flag = true)
                 end
                 b = A′ * ϕ̂[:, n+1] + β̇[:, n+1] - ξ[n+1] / ℓ * w′[ℐ+1:3ℐ+1]
                 ψ̂[:, n+1] = A″ \ b
+            elseif !static_bottom
+                # zeroth-order (linear) bottom condition for a moving bed
+                @views ψ̂[:, n+1] = β̇[:, n+1]
             end
             # apply kinematic free-surface boundary condition
             @views η̇[:, n+1] = @. κ * 𝒯 * ϕ̂[:, n+1] + ψ̂[:, n+1] * 𝒮
@@ -221,6 +224,12 @@ function solve_problem!(p::Problem; msg_flag = true)
             else
                 break
             end
+        end
+        # the corrector did not converge within J iterations
+        if j == J
+            msg_flag && finish!(progress_bar)
+            msg_flag && println("Finished unsuccessfully! Maximum number of iterations exceeded.")
+            return false
         end
         msg_flag && next!(progress_bar)
     end
